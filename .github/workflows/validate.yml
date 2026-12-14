@@ -1,0 +1,33 @@
+name: Validate agenda
+on: [push, workflow_dispatch]
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node --check sw.js
+          cp cloudflare/worker.js /tmp/worker.mjs
+          node --check /tmp/worker.mjs
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import vm from 'node:vm';
+          import assert from 'node:assert/strict';
+          const html=fs.readFileSync('index.html','utf8');
+          let count=0;
+          for(const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){
+            if(/\bsrc\s*=/.test(m[1]))continue;
+            new vm.Script(m[2],{filename:'inline-'+(++count)+'.js'});
+          }
+          assert.ok(count>5);
+          const f=html.match(/function easter\(y\)\{[^}]+\}/)[0];
+          const palm=vm.runInNewContext(f+';easter(2027)');
+          assert.equal(palm.getMonth(),2);
+          assert.equal(palm.getDate(),21);
+          assert.ok(html.includes('cofradePushDevice'));
+          assert.ok(html.includes('pcHistory'));
+          console.log(count+' scripts checked; Palm Sunday and feature checks passed');
+          JS
