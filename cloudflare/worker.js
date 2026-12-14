@@ -1,6 +1,30 @@
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    const origin = "https://pedrosuarez279.github.io";
+    const cors = {"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Headers":"Authorization, Content-Type","Access-Control-Allow-Methods":"GET, POST, OPTIONS","Cache-Control":"no-store"};
+    if (url.pathname === "/public-key" || url.pathname === "/test") {
+      const reply = (body,status=200)=>Response.json(body,{status,headers:cors});
+      if(request.method==="OPTIONS") return new Response(null,{status:204,headers:cors});
+      const vapid=await env.AGENDA_KV.get("vapid","json");
+      if(!vapid) return reply({error:"Claves no disponibles"},503);
+      if(url.pathname==="/public-key" && request.method==="GET") return reply({publicKey:vapid.publicKey});
+      if(url.pathname!=="/test" || request.method!=="POST") return reply({error:"Método no permitido"},405);
+      if(!env.SETUP_TOKEN || request.headers.get("Authorization")!=="Bearer "+env.SETUP_TOKEN) return reply({error:"Contraseña incorrecta"},401);
+      try {
+        const {endpoint}=await request.json();
+        const dest=new URL(endpoint);
+        if(dest.protocol!=="https:" || !dest.hostname.endsWith(".push.apple.com") || dest.username || dest.password || dest.port) return reply({error:"Suscripción Apple no válida"},400);
+        const enc=v=>btoa(String.fromCharCode(...v)).replace(/\\+/g,"-").replace(/\\//g,"_").replace(/=+$/,"");
+        const utf=new TextEncoder();
+        const jwt=enc(utf.encode(JSON.stringify({typ:"JWT",alg:"ES256"})))+"."+enc(utf.encode(JSON.stringify({aud:dest.origin,exp:Math.floor(Date.now()/1000)+3600,sub:"https://pedrosuarez279.github.io/agenda-cofrade/"})));
+        const key=await crypto.subtle.importKey("jwk",vapid.privateKey,{name:"ECDSA",namedCurve:"P-256"},false,["sign"]);
+        const sig=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},key,utf.encode(jwt));
+        const result=await fetch(dest.href,{method:"POST",redirect:"error",headers:{Authorization:"vapid t="+jwt+"."+enc(new Uint8Array(sig))+", k="+vapid.publicKey,TTL:"120",Urgency:"high"}});
+        return reply({accepted:result.ok,status:result.status},result.ok?200:502);
+      } catch {return reply({error:"No se pudo enviar la prueba"},500);}
+    }
+
     if (request.method === "GET" && url.pathname === "/activate") return new Response("<!doctype html><html lang=\"es\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Activar Agenda Cofrade</title><body style=\"font:17px system-ui;max-width:480px;margin:40px auto;padding:20px\"><h1>Activar notificaciones</h1><form id=\"f\"><label>SETUP_TOKEN <input id=\"token\" type=\"password\" required autocomplete=\"off\"></label><p><button>Generar claves</button></p></form><pre id=\"out\" style=\"white-space:pre-wrap;overflow-wrap:anywhere\"></pre><script>document.getElementById('f').onsubmit=async e=>{e.preventDefault();const t=document.getElementById('token'),o=document.getElementById('out');try{const r=await fetch('/setup',{method:'POST',headers:{Authorization:'Bearer '+t.value}});t.value='';o.textContent=r.ok?'Claves generadas correctamente. Clave pública: '+(await r.json()).publicKey:'Error: '+r.status;}catch(e){o.textContent='Error de conexión';}};</script></body></html>",{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Referrer-Policy":"no-referrer","X-Frame-Options":"DENY"}});
     if (request.method === "GET" && url.pathname === "/") {
       return new Response("Agenda Cofrade - Servidor activo");
