@@ -30,7 +30,7 @@ async function sendPush(vapid,{endpoint,keys},message){let stage="";
 return result;
 }
 export default {
-  async scheduled(event,env){const vapid=await env.AGENDA_KV.get("vapid","json");if(!vapid)return;const list=await env.AGENDA_KV.list({prefix:"device:",limit:20});for(const item of list.keys){const d=await env.AGENDA_KV.get(item.name,"json");if(!d?.subscription)continue;const now=Date.now();const due=d.jobs.filter(j=>j.at<=now);if(!due.length)continue;let remaining=d.jobs.filter(j=>j.at>now);for(const j of due){if(now-j.at>3600000)continue;try{const receipt="sent:"+item.name+":"+j.id+":"+j.at;if(await env.AGENDA_KV.get(receipt))continue;const result=await sendPush(vapid,d.subscription,j);if(result.ok)await env.AGENDA_KV.put(receipt,"1",{expirationTtl:604800});if(!result.ok&&result.status!==404&&result.status!==410)remaining.push(j);}catch{remaining.push(j);}}await env.AGENDA_KV.put(item.name,JSON.stringify({...d,jobs:remaining}));}},
+  async scheduled(event,env){const vapid=await env.AGENDA_KV.get("vapid","json");if(!vapid)return;const list=await env.AGENDA_KV.list({prefix:"device:",limit:20});for(const item of list.keys){const d=await env.AGENDA_KV.get(item.name,"json");if(!d?.subscription)continue;const now=Date.now();const due=d.jobs.filter(j=>j.at<=now);if(!due.length)continue;let remaining=d.jobs.filter(j=>j.at>now);for(const j of due){if(now-j.at>3600000)continue;try{const receipt="sent:"+item.name+":"+j.id+":"+j.at;if(await env.AGENDA_KV.get(receipt))continue;const result=await sendPush(vapid,d.subscription,j);if(result.ok){await env.AGENDA_KV.put(receipt,"1",{expirationTtl:604800});await env.AGENDA_KV.put("history:"+item.name+":"+String(now)+":"+j.id,JSON.stringify({title:j.title,body:j.body,at:j.at,acceptedAt:now}),{expirationTtl:2592000});}if(!result.ok&&result.status!==404&&result.status!==410)remaining.push(j);}catch{remaining.push(j);}}await env.AGENDA_KV.put(item.name,JSON.stringify({...d,jobs:remaining}));}},
   async fetch(request, env) {
     const url = new URL(request.url);
     const origin = "https://pedrosuarez279.github.io";
@@ -50,7 +50,7 @@ export default {
       if(token.length!==72)return reply({error:"No autorizado"},401);
       const id="device:"+await hash(token),old=await env.AGENDA_KV.get(id,"json");
       if(!old)return reply({error:"No autorizado"},401);
-      if(url.pathname==="/status")return reply({ok:true,count:(old.jobs||[]).length,jobs:old.jobs||[],updatedAt:old.updatedAt||null});
+      if(url.pathname==="/status"){const h=await env.AGENDA_KV.list({prefix:"history:"+id+":",limit:100});const history=(await Promise.all(h.keys.slice(-30).map(k=>env.AGENDA_KV.get(k.name,"json")))).filter(Boolean).sort((a,b)=>b.acceptedAt-a.acceptedAt);return reply({ok:true,count:(old.jobs||[]).length,jobs:old.jobs||[],updatedAt:old.updatedAt||null,history});}
       if(url.pathname==="/off"){await env.AGENDA_KV.delete(id);return reply({ok:true});}
       try{
         const input=await request.json(),sub=input.subscription;
