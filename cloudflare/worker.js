@@ -15,7 +15,7 @@ export default {
         const {endpoint}=await request.json();
         const dest=new URL(endpoint);
         if(dest.protocol!=="https:" || !dest.hostname.endsWith(".push.apple.com") || dest.username || dest.password || dest.port) return reply({error:"Suscripción Apple no válida"},400);
-        const enc=v=>btoa(String.fromCharCode(...v)).replace(/\\+/g,"-").replace(/\\//g,"_").replace(/=+$/,"");
+        const enc=v=>btoa(String.fromCharCode(...v)).split("+").join("-").split("/").join("_").replace(/=+$/,"");
         const utf=new TextEncoder();
         const jwt=enc(utf.encode(JSON.stringify({typ:"JWT",alg:"ES256"})))+"."+enc(utf.encode(JSON.stringify({aud:dest.origin,exp:Math.floor(Date.now()/1000)+3600,sub:"https://pedrosuarez279.github.io/agenda-cofrade/"})));
         const key=await crypto.subtle.importKey("jwk",vapid.privateKey,{name:"ECDSA",namedCurve:"P-256"},false,["sign"]);
