@@ -1,21 +1,6 @@
-export default {
-  async fetch(request, env) {
-    const url = new URL(request.url);
-    const origin = "https://pedrosuarez279.github.io";
-    const cors = {"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Headers":"Authorization, Content-Type","Access-Control-Allow-Methods":"GET, POST, OPTIONS","Cache-Control":"no-store"};
-    if (url.pathname === "/public-key" || url.pathname === "/test") {
-      const reply = (body,status=200)=>Response.json(body,{status,headers:cors});
-      if(request.method==="OPTIONS") return new Response(null,{status:204,headers:cors});
-      const vapid=await env.AGENDA_KV.get("vapid","json");
-      if(!vapid) return reply({error:"Claves no disponibles"},503);
-      if(url.pathname==="/public-key" && request.method==="GET") return reply({publicKey:vapid.publicKey});
-      if(url.pathname!=="/test" || request.method!=="POST") return reply({error:"Método no permitido"},405);
-      if(!env.SETUP_TOKEN || request.headers.get("Authorization")!=="Bearer "+env.SETUP_TOKEN) return reply({error:"Contraseña incorrecta"},401);
-      let stage="lectura";
-      try {
-        const {endpoint,keys}=await request.json();
+async function sendPush(vapid,{endpoint,keys},message){let stage="";
         const dest=new URL(endpoint);
-        if(dest.protocol!=="https:" || !dest.hostname.endsWith(".push.apple.com") || dest.username || dest.password || dest.port) return reply({error:"Suscripción Apple no válida"},400);
+        if(dest.protocol!=="https:" || !dest.hostname.endsWith(".push.apple.com") || dest.username || dest.password || dest.port) throw Error("Suscripción Apple no válida");
         const enc=v=>btoa(String.fromCharCode(...v)).split("+").join("-").split("/").join("_").replace(/=+$/,"");
         const utf=new TextEncoder();
         const jwt=enc(utf.encode(JSON.stringify({typ:"JWT",alg:"ES256"})))+"."+enc(utf.encode(JSON.stringify({aud:dest.origin,exp:Math.floor(Date.now()/1000)+3600,sub:"https://pedrosuarez279.github.io/agenda-cofrade/"})));
@@ -37,10 +22,59 @@ export default {
         const cek=await hk(ikm,salt,cat(utf.encode("Content-Encoding: aes128gcm"),new Uint8Array([0])),16);
         const nonce=await hk(ikm,salt,cat(utf.encode("Content-Encoding: nonce"),new Uint8Array([0])),12);
         const aes=await crypto.subtle.importKey("raw",cek,"AES-GCM",false,["encrypt"]);
-        const encrypted=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv:nonce},aes,cat(utf.encode("Prueba Agenda Cofrade"),new Uint8Array([2]))));
+        const encrypted=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv:nonce},aes,cat(utf.encode(JSON.stringify(message)),new Uint8Array([2]))));
         const body=cat(salt,new Uint8Array([0,0,16,0,pub.length]),pub,encrypted);
         stage="conexión con Apple";
-        const result=await fetch(dest.href,{method:"POST",body,redirect:"manual",headers:{"Content-Encoding":"aes128gcm","Content-Type":"application/octet-stream",Authorization:"vapid t="+jwt+"."+enc(new Uint8Array(sig))+", k="+vapid.publicKey,TTL:"120",Urgency:"high"}});
+        const result=await fetch(dest.href,{method:"POST",body,redirect:"manual",headers:{"Content-Encoding":"aes128gcm","Content-Type":"application/octet-stream",Authorization:"vapid t="+jwt+"."+enc(new Uint8Array(sig))+", k="+vapid.publicKey,TTL:"3600",Urgency:"high"}});
+
+return result;
+}
+export default {
+  async scheduled(event,env){const vapid=await env.AGENDA_KV.get("vapid","json");if(!vapid)return;const list=await env.AGENDA_KV.list({prefix:"device:",limit:20});for(const item of list.keys){const d=await env.AGENDA_KV.get(item.name,"json");if(!d?.subscription)continue;const now=Date.now();const due=d.jobs.filter(j=>j.at<=now);if(!due.length)continue;let remaining=d.jobs.filter(j=>j.at>now);for(const j of due){if(now-j.at>3600000)continue;try{const result=await sendPush(vapid,d.subscription,j);if(!result.ok&&result.status!==404&&result.status!==410)remaining.push(j);}catch{remaining.push(j);}}await env.AGENDA_KV.put(item.name,JSON.stringify({...d,jobs:remaining}));}},
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const origin = "https://pedrosuarez279.github.io";
+    const cors = {"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Headers":"Authorization, Content-Type","Access-Control-Allow-Methods":"GET, POST, OPTIONS","Cache-Control":"no-store"};
+    if (["/pair","/sync","/off","/later"].includes(url.pathname)) {
+      const reply=(body,status=200)=>Response.json(body,{status,headers:cors});
+      if(request.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
+      if(request.method!=="POST")return reply({error:"Método no permitido"},405);
+      const token=(request.headers.get("Authorization")||"").slice(7);
+      const hash=async t=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t))),b=>b.toString(16).padStart(2,"0")).join("");
+      if(url.pathname==="/pair"){
+        if(!env.SETUP_TOKEN||token!==env.SETUP_TOKEN)return reply({error:"Contraseña incorrecta"},401);
+        const device=crypto.randomUUID()+crypto.randomUUID();
+        await env.AGENDA_KV.put("device:"+await hash(device),JSON.stringify({jobs:[]}));
+        return reply({token:device});
+      }
+      if(token.length!==72)return reply({error:"No autorizado"},401);
+      const id="device:"+await hash(token),old=await env.AGENDA_KV.get(id,"json");
+      if(!old)return reply({error:"No autorizado"},401);
+      if(url.pathname==="/off"){await env.AGENDA_KV.delete(id);return reply({ok:true});}
+      try{
+        const input=await request.json(),sub=input.subscription;
+        const dest=new URL(sub.endpoint);
+        if(dest.protocol!=="https:"||!dest.hostname.endsWith(".push.apple.com")||dest.username||dest.password||dest.port||!sub.keys?.auth||!sub.keys?.p256dh)return reply({error:"Suscripción inválida"},400);
+        const now=Date.now();
+        const jobs=url.pathname==="/later"?[...(old.jobs||[]),{id:crypto.randomUUID(),at:now+120000,title:"Agenda Cofrade",body:"Prueba automática con la aplicación cerrada"}]:input.jobs;
+        if(!Array.isArray(jobs)||jobs.length>1500)return reply({error:"Demasiados avisos"},400);
+        const clean=jobs.filter(j=>Number.isFinite(j.at)&&j.at>now&&j.at<now+370*86400000&&typeof j.id==="string").map(j=>({id:j.id.slice(0,200),at:j.at,title:String(j.title).slice(0,100),body:String(j.body).slice(0,250)}));
+        await env.AGENDA_KV.put(id,JSON.stringify({subscription:sub,jobs:clean}));
+        return reply({ok:true,count:clean.length});
+      }catch{return reply({error:"Datos inválidos"},400);}
+    }
+    if (url.pathname === "/public-key" || url.pathname === "/test") {
+      const reply = (body,status=200)=>Response.json(body,{status,headers:cors});
+      if(request.method==="OPTIONS") return new Response(null,{status:204,headers:cors});
+      const vapid=await env.AGENDA_KV.get("vapid","json");
+      if(!vapid) return reply({error:"Claves no disponibles"},503);
+      if(url.pathname==="/public-key" && request.method==="GET") return reply({publicKey:vapid.publicKey});
+      if(url.pathname!=="/test" || request.method!=="POST") return reply({error:"Método no permitido"},405);
+      if(!env.SETUP_TOKEN || request.headers.get("Authorization")!=="Bearer "+env.SETUP_TOKEN) return reply({error:"Contraseña incorrecta"},401);
+      let stage="lectura";
+      try {
+        const {endpoint,keys}=await request.json();
+        const result=await sendPush(vapid,{endpoint,keys},{title:"Agenda Cofrade",body:"Notificación de prueba de Agenda Cofrade"});
         return reply({accepted:result.ok,status:result.status},result.ok?200:502);
       } catch(e) {return reply({error:"Fallo en "+stage+" ("+(e.name||"Error")+")"+(stage==="conexión con Apple"?" — "+String(e.message).replace(/https?:\/\/\S+/g,"[URL]").slice(0,150):"")},500);}
     }
