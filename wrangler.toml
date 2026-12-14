@@ -5,3 +5,5 @@ compatibility_date = "2026-12-14"
 [[kv_namespaces]]
 binding = "AGENDA_KV"
 id = "9938729934f4428ca9c34256e22a3ee2"
+
+# Production deployment via Cloudflare Workers Builds.
