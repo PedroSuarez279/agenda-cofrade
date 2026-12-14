@@ -10,6 +10,7 @@ jobs:
           node-version: '22'
       - run: |
           node --check sw.js
+          node --check agenda3.js
           cp cloudflare/worker.js /tmp/worker.mjs
           node --check /tmp/worker.mjs
           node --input-type=module <<'JS'
