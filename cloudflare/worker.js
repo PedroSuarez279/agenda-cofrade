@@ -30,12 +30,12 @@ async function sendPush(vapid,{endpoint,keys},message){let stage="";
 return result;
 }
 export default {
-  async scheduled(event,env){const vapid=await env.AGENDA_KV.get("vapid","json");if(!vapid)return;const list=await env.AGENDA_KV.list({prefix:"device:",limit:20});for(const item of list.keys){const d=await env.AGENDA_KV.get(item.name,"json");if(!d?.subscription)continue;const now=Date.now();const due=d.jobs.filter(j=>j.at<=now);if(!due.length)continue;let remaining=d.jobs.filter(j=>j.at>now);for(const j of due){if(now-j.at>3600000)continue;try{const result=await sendPush(vapid,d.subscription,j);if(!result.ok&&result.status!==404&&result.status!==410)remaining.push(j);}catch{remaining.push(j);}}await env.AGENDA_KV.put(item.name,JSON.stringify({...d,jobs:remaining}));}},
+  async scheduled(event,env){const vapid=await env.AGENDA_KV.get("vapid","json");if(!vapid)return;const list=await env.AGENDA_KV.list({prefix:"device:",limit:20});for(const item of list.keys){const d=await env.AGENDA_KV.get(item.name,"json");if(!d?.subscription)continue;const now=Date.now();const due=d.jobs.filter(j=>j.at<=now);if(!due.length)continue;let remaining=d.jobs.filter(j=>j.at>now);for(const j of due){if(now-j.at>3600000)continue;try{const receipt="sent:"+item.name+":"+j.id+":"+j.at;if(await env.AGENDA_KV.get(receipt))continue;const result=await sendPush(vapid,d.subscription,j);if(result.ok)await env.AGENDA_KV.put(receipt,"1",{expirationTtl:604800});if(!result.ok&&result.status!==404&&result.status!==410)remaining.push(j);}catch{remaining.push(j);}}await env.AGENDA_KV.put(item.name,JSON.stringify({...d,jobs:remaining}));}},
   async fetch(request, env) {
     const url = new URL(request.url);
     const origin = "https://pedrosuarez279.github.io";
     const cors = {"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Headers":"Authorization, Content-Type","Access-Control-Allow-Methods":"GET, POST, OPTIONS","Cache-Control":"no-store"};
-    if (["/pair","/sync","/off","/later"].includes(url.pathname)) {
+    if (["/pair","/sync","/off","/later","/status"].includes(url.pathname)) {
       const reply=(body,status=200)=>Response.json(body,{status,headers:cors});
       if(request.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
       if(request.method!=="POST")return reply({error:"Método no permitido"},405);
@@ -50,17 +50,19 @@ export default {
       if(token.length!==72)return reply({error:"No autorizado"},401);
       const id="device:"+await hash(token),old=await env.AGENDA_KV.get(id,"json");
       if(!old)return reply({error:"No autorizado"},401);
+      if(url.pathname==="/status")return reply({ok:true,count:(old.jobs||[]).length,jobs:old.jobs||[],updatedAt:old.updatedAt||null});
       if(url.pathname==="/off"){await env.AGENDA_KV.delete(id);return reply({ok:true});}
       try{
         const input=await request.json(),sub=input.subscription;
         const dest=new URL(sub.endpoint);
         if(dest.protocol!=="https:"||!dest.hostname.endsWith(".push.apple.com")||dest.username||dest.password||dest.port||!sub.keys?.auth||!sub.keys?.p256dh)return reply({error:"Suscripción inválida"},400);
         const now=Date.now();
-        const jobs=url.pathname==="/later"?[...(old.jobs||[]),{id:crypto.randomUUID(),at:now+120000,title:"Agenda Cofrade",body:"Prueba automática con la aplicación cerrada"}]:input.jobs;
+        const jobs=url.pathname==="/later"?[...(old.jobs||[]),{id:"test-"+Math.floor(now/120000),test:true,at:now+120000,title:"Agenda Cofrade",body:"Prueba automática con la aplicación cerrada"}]:[...(input.jobs||[]),...(old.jobs||[]).filter(j=>j.test&&j.at>now)];
         if(!Array.isArray(jobs)||jobs.length>1500)return reply({error:"Demasiados avisos"},400);
-        const clean=jobs.filter(j=>Number.isFinite(j.at)&&j.at>now&&j.at<now+370*86400000&&typeof j.id==="string").map(j=>({id:j.id.slice(0,200),at:j.at,title:String(j.title).slice(0,100),body:String(j.body).slice(0,250)}));
-        await env.AGENDA_KV.put(id,JSON.stringify({subscription:sub,jobs:clean}));
-        return reply({ok:true,count:clean.length});
+        const clean=jobs.filter(j=>Number.isFinite(j.at)&&j.at>now&&j.at<now+370*86400000&&typeof j.id==="string").map(j=>({id:j.id.slice(0,200),at:j.at,title:String(j.title).slice(0,100),body:String(j.body).slice(0,250),test:!!j.test}));
+        const unique=[...new Map(clean.map(j=>[j.id+":"+j.at,j])).values()];
+        await env.AGENDA_KV.put(id,JSON.stringify({subscription:sub,jobs:unique,updatedAt:now}));
+        return reply({ok:true,count:unique.length,updatedAt:now,jobs:unique});
       }catch{return reply({error:"Datos inválidos"},400);}
     }
     if (url.pathname === "/public-key" || url.pathname === "/test") {
