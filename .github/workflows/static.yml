@@ -31,6 +31,13 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Validate JavaScript before publishing
+        run: |
+          node --check agenda3.js
+          node --check sw.js
+          cp cloudflare/worker.js /tmp/worker.mjs
+          node --check /tmp/worker.mjs
+          node -e 'const fs=require("fs"),vm=require("vm");for(const m of fs.readFileSync("index.html","utf8").matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){if(!/\bsrc\s*=/.test(m[1]))new vm.Script(m[2])}'
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact
