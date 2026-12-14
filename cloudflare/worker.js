@@ -40,7 +40,7 @@ export default {
         const encrypted=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv:nonce},aes,cat(utf.encode("Prueba Agenda Cofrade"),new Uint8Array([2]))));
         const body=cat(salt,new Uint8Array([0,0,16,0,pub.length]),pub,encrypted);
         stage="conexión con Apple";
-        const result=await fetch(dest.href,{method:"POST",body,redirect:"error",headers:{"Content-Encoding":"aes128gcm","Content-Type":"application/octet-stream",Authorization:"vapid t="+jwt+"."+enc(new Uint8Array(sig))+", k="+vapid.publicKey,TTL:"120",Urgency:"high"}});
+        const result=await fetch(dest.href,{method:"POST",body,redirect:"manual",headers:{"Content-Encoding":"aes128gcm","Content-Type":"application/octet-stream",Authorization:"vapid t="+jwt+"."+enc(new Uint8Array(sig))+", k="+vapid.publicKey,TTL:"120",Urgency:"high"}});
         return reply({accepted:result.ok,status:result.status},result.ok?200:502);
       } catch(e) {return reply({error:"Fallo en "+stage+" ("+(e.name||"Error")+")"+(stage==="conexión con Apple"?" — "+String(e.message).replace(/https?:\/\/\S+/g,"[URL]").slice(0,150):"")},500);}
     }
