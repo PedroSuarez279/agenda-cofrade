@@ -30,7 +30,22 @@ async function sendPush(vapid,{endpoint,keys},message){let stage="";
 return result;
 }
 export default {
-  async scheduled(event,env){const vapid=await env.AGENDA_KV.get("vapid","json");if(!vapid)return;const list=await env.AGENDA_KV.list({prefix:"device:",limit:20});for(const item of list.keys){const d=await env.AGENDA_KV.get(item.name,"json");if(!d?.subscription)continue;const now=Date.now();const due=d.jobs.filter(j=>j.at<=now);if(!due.length)continue;let remaining=d.jobs.filter(j=>j.at>now);for(const j of due){if(now-j.at>3600000)continue;try{const receipt="sent:"+item.name+":"+j.id+":"+j.at;if(await env.AGENDA_KV.get(receipt))continue;const result=await sendPush(vapid,d.subscription,j);if(result.ok){await env.AGENDA_KV.put(receipt,"1",{expirationTtl:604800});await env.AGENDA_KV.put("history:"+item.name+":"+String(now)+":"+j.id,JSON.stringify({title:j.title,body:j.body,at:j.at,acceptedAt:now}),{expirationTtl:2592000});}if(!result.ok&&result.status!==404&&result.status!==410)remaining.push(j);}catch{remaining.push(j);}}await env.AGENDA_KV.put(item.name,JSON.stringify({...d,jobs:remaining}));}},
+  async scheduled(event,env){
+    const kv=env.AGENDA_KV,vapid=await kv.get("vapid","json");if(!vapid)return;
+    const list=await kv.list({prefix:"device:",limit:20});let budget=6;
+    for(const item of list.keys){if(budget<=0)break;const d=await kv.get(item.name,"json");if(!d?.subscription)continue;
+      const now=Date.now(),due=(d.jobs||[]).filter(j=>j.at<=now&&now-j.at<=3600000).sort((a,b)=>a.at-b.at);
+      const finished=new Set((d.jobs||[]).filter(j=>now-j.at>3600000).map(j=>j.id+":"+j.at));
+      for(const j of due){if(budget<=0)break;budget--;const key=j.id+":"+j.at,receipt="sent:"+item.name+":"+key;
+        try{if(await kv.get(receipt)){finished.add(key);continue;}
+          const result=await sendPush(vapid,d.subscription,j);
+          if(result.ok){await kv.put(receipt,"1",{expirationTtl:604800});finished.add(key);try{await kv.put("history:"+item.name+":"+String(now)+":"+j.id,JSON.stringify({title:j.title,body:j.body,at:j.at,acceptedAt:now}),{expirationTtl:2592000});}catch{}}
+          else if(result.status===404||result.status===410)finished.add(key);
+        }catch{}
+      }
+      if(finished.size){const latest=await kv.get(item.name,"json");if(latest&&latest.updatedAt===d.updatedAt)await kv.put(item.name,JSON.stringify({...latest,jobs:(latest.jobs||[]).filter(j=>!finished.has(j.id+":"+j.at))}));}
+    }
+  },
   async fetch(request, env) {
     const url = new URL(request.url);
     const origin = "https://pedrosuarez279.github.io";
