@@ -1,0 +1,107 @@
+/* Tema "Marfil y burdeos": capa de diseño, se carga al final para mandar sobre los estilos anteriores. */
+html.ac-theme body {
+  background: var(--ac-bg) !important;
+  color: var(--ac-text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+}
+html.ac-theme body main { padding-left: 14px; padding-right: 14px; }
+html.ac-theme body :is(h1, h2, h3, .protitle, .premiumTitle, .sixBig) {
+  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  letter-spacing: -0.01em;
+}
+
+/* Cabeceras en forma de arco */
+html.ac-theme body :is(.hero, .prohero, .sixHero) {
+  background: linear-gradient(165deg, #8d2740 0%, #5a1426 60%, #3d0c1a 100%) !important;
+  color: #fff8ea !important;
+  border: 0 !important;
+  border-radius: 150px 150px 26px 26px !important;
+  text-align: center;
+  padding: 38px 20px 24px !important;
+  box-shadow: 0 0 0 4px var(--ac-bg), 0 0 0 6px #c9a24a, 0 18px 34px #3d0c1a33 !important;
+  margin: 12px 6px 24px !important;
+}
+html.ac-theme body :is(.hero, .prohero, .sixHero) :is(h1, h2, h3, p, small, strong, b, span, .eyebrow, #count, .sixBig) {
+  color: #fff8ea !important;
+}
+html.ac-theme body :is(.hero, .prohero, .sixHero) :is(.eyebrow, small, strong, .sixBig) { color: #f0cd78 !important; }
+html.ac-theme body .hero:after { display: none; }
+html.ac-theme body .hero h1 { font-size: 38px; margin: 10px 0 6px; }
+html.ac-theme body .hero .progress { background: #ffffff2e; }
+html.ac-theme body .hero .progress i { background: #f0cd78 !important; }
+html.ac-theme body .sixHero img { background: #ffffff14; border-radius: 90px 90px 16px 16px; }
+
+/* Tarjetas */
+html.ac-theme body :is(.panel, .premiumCard, .sixCard, .ac3card, .pluscard, .pushcenter, .agfilters, .annualMonth, dialog) {
+  background: var(--ac-surface) !important;
+  border: 1px solid var(--ac-border) !important;
+  border-radius: 24px !important;
+  box-shadow: 0 8px 22px #3d0c1a12;
+}
+html.ac-theme body #calendar:not(:empty) { background: var(--ac-surface) !important; border-radius: 24px !important; }
+html.ac-theme body .sixCard.sixHero { background: linear-gradient(165deg, #8d2740, #3d0c1a) !important; border-radius: 150px 150px 26px 26px !important; }
+
+/* Botones y campos */
+html.ac-theme body :is(button, select, input, textarea) { border-radius: 999px; }
+html.ac-theme body textarea { border-radius: 18px; }
+html.ac-theme body input[type="checkbox"] { border-radius: 7px; }
+html.ac-theme body :is(.sixQuick, .proquick, .v4grid) button {
+  border-radius: 22px !important;
+  background: var(--ac-surface);
+  border: 1px solid var(--ac-border);
+  box-shadow: 0 6px 16px #3d0c1a10;
+}
+html.ac-theme body .sixIcon {
+  width: 46px; height: 46px; padding: 11px;
+  border-radius: 50%;
+  background: var(--ac-active);
+}
+html.ac-theme body .proher { border-radius: 24px; background: var(--ac-surface); border: 1px solid var(--ac-border); }
+
+/* Convocatorias: la fecha como un azulejo del color de la hermandad */
+html.ac-theme body article, html.ac-theme body #rows article.agcard {
+  border: 1px solid var(--ac-border) !important;
+  border-radius: 24px !important;
+  box-shadow: 0 8px 20px #3d0c1a12 !important;
+}
+html.ac-theme body article .datebox, html.ac-theme body #rows .agcard .datebox {
+  background: var(--c) !important;
+  color: #1c0d10 !important;
+  border: 0;
+  border-radius: 40px 40px 12px 12px;
+  padding: 10px 2px 8px !important;
+  align-self: start;
+}
+html.ac-theme body article .datebox :is(strong, small) { color: #1c0d10 !important; }
+
+/* Barra inferior flotante */
+html.ac-theme body #bottom#bottom {
+  left: 10px; right: 10px;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  max-width: 660px; margin: 0 auto;
+  padding: 6px !important;
+  border: 0 !important;
+  border-radius: 999px;
+  background: #3d0c1a !important;
+  box-shadow: 0 12px 30px #3d0c1a55;
+}
+html.ac-theme body #bottom#bottom button { color: #f4e4d2 !important; background: transparent !important; border-radius: 999px; }
+html.ac-theme body #bottom#bottom button[aria-current="true"] { background: #f0cd78 !important; color: #3d0c1a !important; }
+html.ac-theme body .profloat { bottom: calc(94px + env(safe-area-inset-bottom)); box-shadow: 0 8px 20px #3d0c1a55; }
+
+html.ac-oscuro { color-scheme: dark; }
+html.ac-claro { color-scheme: light; }
+@media print { html body #bottom { display: none !important; } }
+
+/* Cabecera compacta fuera de Inicio */
+html.ac-theme body:not(:has(#bottom [data-page="Inicio"][aria-current="true"])) .hero {
+  border-radius: 60px 60px 20px 20px !important;
+  padding: 16px 18px !important;
+}
+html.ac-theme body:not(:has(#bottom [data-page="Inicio"][aria-current="true"])) .hero :is(p, .eyebrow, #count, .progress) { display: none; }
+html.ac-theme body:not(:has(#bottom [data-page="Inicio"][aria-current="true"])) .hero h1 { font-size: 24px; margin: 0; }
+html.ac-theme body :is(#rows .monthlabel, .agday) { text-transform: none; }
+html.ac-theme body :is(#rows .monthlabel, .agday)::first-letter { text-transform: uppercase; }
+/* El nombre de la hermandad en texto legible; el color queda en la fecha */
+html.ac-theme body #rows .agcard .details b { color: var(--ac-text) !important; }
+html.ac-theme body #bottom#bottom button { border-radius: 22px; padding-left: 0; padding-right: 0; overflow: visible; font-size: 9.5px !important; }

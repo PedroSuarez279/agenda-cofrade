@@ -181,6 +181,12 @@
       );
     }
   };
+  // El diseño nuevo arranca en claro, salvo que ya hubiera un tema elegido.
+  if (!prefs.diseno2) {
+    if (!extra4.bg || extra4.bg === "#17101f" || extra4.bg === "#160f20") prefs.light = true;
+    prefs.diseno2 = true;
+    persist();
+  }
   const d = draw;
   draw = function () {
     d();
@@ -989,23 +995,23 @@
     }
     if (tool === "Temas") {
       for (const [n, b, a] of [
-        ["Morado cofrade", "#17101f", "#e5c48a"],
+        ["Noche burdeos", "#17101f", "#e8c06a"],
         ["Negro y oro", "#101010", "#d4af37"],
         ["Burdeos", "#240d16", "#e9c6a0"],
         ["Azul noche", "#101a2b", "#d6b87b"],
         ["Verde esperanza", "#102019", "#d4bd85"],
-        ["Claro elegante", "#f2eee6", "#927039"],
+        ["Marfil y burdeos", "#f2eee6", "#7a1f33"],
       ]) {
         let x = B(z, n, () => {
           extra4.bg = b;
           extra4.accent = a;
-          prefs.light = n === "Claro elegante";
+          prefs.light = n === "Marfil y burdeos";
           persist();
           store4();
           theme4();
           draw();
         });
-        x.style.background = b;
+        x.style.background = n === "Marfil y burdeos" ? "#f6f0e4" : b;
         x.style.color = a;
       }
     }
@@ -1015,12 +1021,12 @@
 
 (() => {
   const palettes = {
-    "#17101f": ["#17101f", "#251b32", "#30213f", "#49355b", "#66536f", "#e5c48a", "#f8f4fc", "#cbbfd5"],
+    "#17101f": ["#1c0b10", "#2b121a", "#3a1a24", "#5a2433", "#6e3a47", "#e8c06a", "#fbf0e6", "#d3b9b3"],
     "#101010": ["#101010", "#202020", "#292929", "#40382a", "#62563c", "#d4af37", "#faf7ef", "#c9c4b8"],
     "#240d16": ["#240d16", "#361822", "#48202d", "#653344", "#805060", "#e9c6a0", "#fff3f5", "#dec1c9"],
     "#101a2b": ["#101a2b", "#19263b", "#22334c", "#344b69", "#526781", "#d6b87b", "#f2f6ff", "#bac9df"],
     "#102019": ["#102019", "#192d24", "#233d30", "#345542", "#50715d", "#d4bd85", "#f2faf4", "#bdd2c4"],
-    "#f2eee6": ["#f2eee6", "#ffffff", "#eae4d8", "#ded4bf", "#b8aa90", "#79591f", "#29251d", "#655d50"],
+    "#f2eee6": ["#f6f0e4", "#fffdf8", "#f1e8d8", "#f0dcda", "#e5d7bf", "#7a1f33", "#2b1a18", "#75615b"],
   };
   function apply() {
     const root = document.documentElement;
@@ -1029,6 +1035,9 @@
       root.style.setProperty("--ac-" + k, p[i]),
     );
     root.classList.add("ac-theme");
+    const claro = parseInt(p[0].slice(1, 3), 16) > 128;
+    root.classList.toggle("ac-claro", claro);
+    root.classList.toggle("ac-oscuro", !claro);
     let meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.content = p[0];
   }
@@ -1042,7 +1051,7 @@
     d();
     apply();
   };
-  apply();
+  draw();
 })();
 
 (() => {
