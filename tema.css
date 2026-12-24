@@ -105,3 +105,7 @@ html.ac-theme body :is(#rows .monthlabel, .agday)::first-letter { text-transform
 /* El nombre de la hermandad en texto legible; el color queda en la fecha */
 html.ac-theme body #rows .agcard .details b { color: var(--ac-text) !important; }
 html.ac-theme body #bottom#bottom button { border-radius: 22px; padding-left: 0; padding-right: 0; overflow: visible; font-size: 9.5px !important; }
+
+/* Ajustes simplificados */
+html body .aj-oculto { display: none !important; }
+html.ac-theme body #aj-mas { display: block; margin: 16px auto; padding: 12px 22px; }
