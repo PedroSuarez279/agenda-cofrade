@@ -625,42 +625,8 @@
     </form>
   </dialog>
   <script>
-    const names = [
-        "Nazareno",
-        "Coronación de Espinas",
-        "Despojado",
-        "Cautivo y Rescatado",
-        "Jesús de la Luz",
-        "Humildad y Paciencia",
-        "Amargura",
-      ],
-      colors = ["#b779ff", "#60a5fa", "#f87171", "#4ade80", "#fb923c", "#facc15", "#aaa"],
-      seed = [
-        [1, 8, "21:00", 0, "Igualá", "C/ Benardo 38"],
-        [1, 9, "17:00", 1, "Igualá", "Iglesia del Divino Salvador"],
-        [1, 10, "11:00", 2, "Igualá"],
-        [1, 15, "21:00", 3, "Igualá", "Casa Hermandad"],
-        [1, 15, "21:00", 2, "1.º ensayo"],
-        [1, 16, "17:00", 1, "Ensayo solidario", "Casa Esperanza"],
-        [1, 17, "16:00", 4, "Ensayo cuadrilla alta"],
-        [1, 23, "17:00", 5, "Igualá y ensayo", "C/ Bulerías 33"],
-        [1, 29, "21:00", 1, "Ensayo", "Casa Esperanza"],
-        [2, 3, "21:00", 1, "Ensayo", "Casa Esperanza"],
-        [2, 7, "10:00", 6, "Igualá y ensayo", "Nave de la Hermandad"],
-        [2, 7, "16:00", 4, "Ensayo ambas cuadrillas"],
-        [2, 12, "21:00", 2, "2.º ensayo"],
-        [2, 13, "16:30", 3, "1.º ensayo", "Casa Hermandad"],
-        [2, 20, "", 3, "Vía crucis", "Casa Hermandad"],
-        [2, 21, "10:00", 4, "Ensayo ambas cuadrillas"],
-        [2, 24, "21:00", 3, "2.º ensayo", "Casa Hermandad"],
-        [2, 26, "21:00", 2, "3.º ensayo"],
-        [3, 3, "21:00", 1, "Ensayo y mudá", "Casa Esperanza"],
-        [3, 6, "17:00", 5, "2.º ensayo", "C/ Bulerías 33"],
-        [3, 7, "10:00", 6, "Ensayo", "Nave de la Hermandad"],
-        [3, 10, "21:00", 3, "3.º ensayo", "Casa Hermandad"],
-        [3, 13, "20:30", 6, "Traslado al paso", "Iglesia de San Felipe"],
-        [3, 18, "21:00", 2, "Retranqueo"],
-      ];
+    const names = [],
+      colors = ["#b779ff", "#60a5fa", "#f87171", "#4ade80", "#fb923c", "#facc15", "#aaa"];
     const $ = (s) => document.getElementById(s),
       pad = (n) => String(n).padStart(2, "0"),
       dt = (m, d) => year + "-" + pad(m) + "-" + pad(d),
@@ -676,6 +642,14 @@
           (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
         );
     let year = Number(localStorage.getItem("cofradeSeason")) || 2027;
+    // Los nombres viven solo en este dispositivo.
+    try {
+      let saved = JSON.parse(localStorage.getItem("cofradeNombres"));
+      if (Array.isArray(saved) && saved.length) names.push(...saved.filter((n) => typeof n === "string"));
+      else if (localStorage.getItem("agenda") || localStorage.getItem("customHermandades"))
+        for (let i = 1; i <= 7; i++) names.push("Hermandad " + i);
+    } catch {}
+    while (colors.length < names.length) colors.push("#d4a5e8");
     try {
       let custom = JSON.parse(localStorage.getItem("customHermandades") || "[]");
       if (Array.isArray(custom))
@@ -690,19 +664,9 @@
     try {
       data = JSON.parse(localStorage.getItem("agenda"));
     } catch {}
-    if (!Array.isArray(data))
-      data = seed.map(([m, d, t, h, k, p], i) => ({
-        id: String(i),
-        d: dt(m, d),
-        t,
-        h,
-        k,
-        p: p || "",
-        done: false,
-      }));
+    if (!Array.isArray(data)) data = [];
+    for (let e of data) while (names.length <= e.h && e.h < 100) names.push("Hermandad " + (names.length + 1));
     try {
-      if (localStorage.getItem("agenda") === null && year === 2027)
-        localStorage.setItem("agenda", JSON.stringify(data));
       localStorage.setItem("cofradeNombres", JSON.stringify(names));
     } catch {}
     let edit = null,
@@ -974,7 +938,7 @@
           names.push(n);
           colors.push("#d4a5e8");
         }
-        localStorage.setItem("customHermandades", JSON.stringify(names.slice(7)));
+        localStorage.setItem("cofradeNombres", JSON.stringify(names));
         data = a;
         save();
       } catch {
@@ -2183,7 +2147,7 @@
           if (h < 0) {
             h = names.length;
             try {
-              localStorage.setItem("customHermandades", JSON.stringify([...names.slice(7), name]));
+              localStorage.setItem("cofradeNombres", JSON.stringify([...names, name]));
             } catch {
               return status("No se pudo guardar la hermandad");
             }
@@ -2377,7 +2341,7 @@
       prefs.proHidden = proHidden;
       prefs.proNames = names.slice();
       prefs.proColors = colors.slice();
-      localStorage.setItem("customHermandades", JSON.stringify(names.slice(7)));
+      localStorage.setItem("cofradeNombres", JSON.stringify(names));
       persist();
       proOpts();
     }
@@ -2617,11 +2581,10 @@
         $("restore4").onchange = async () => {
           try {
             let a = JSON.parse(await $("restore4").files[0].text()),
-              ns = a.version === 5 ? a.names : names.slice(0, 7);
+              ns = a.version === 5 ? a.names : Array.from({ length: 7 }, (_, i) => names[i] || "Hermandad " + (i + 1));
             if (
               ![4, 5].includes(a.version) ||
               !Array.isArray(ns) ||
-              ns.length < 7 ||
               !ns.every((n) => typeof n === "string") ||
               !Array.isArray(a.data) ||
               !a.data.every(
