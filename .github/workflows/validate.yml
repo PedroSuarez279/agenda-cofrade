@@ -24,7 +24,7 @@ jobs:
             new vm.Script(m[2],{filename:'inline-'+(++count)+'.js'});
           }
           assert.ok(count>5);
-          const f=html.match(/function easter\(y\)\{[^}]+\}/)[0];
+          const f=html.match(/function easter\s*\(y\)\s*\{[^}]+\}/)[0];
           const palm=vm.runInNewContext(f+';easter(2027)');
           assert.equal(palm.getMonth(),2);
           assert.equal(palm.getDate(),21);
