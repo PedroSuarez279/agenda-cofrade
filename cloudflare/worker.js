@@ -29,12 +29,14 @@ async function sendPush(vapid,{endpoint,keys},message){let stage="";
 
 return result;
 }
+// Los avisos programados antes de esta fecha no se envían (las pruebas sí).
+const AVISOS_DESDE=Date.parse("2027-01-08T00:00:00+01:00");
 export default {
   async scheduled(event,env){
     const kv=env.AGENDA_KV,vapid=await kv.get("vapid","json");if(!vapid)return;
     const list=await kv.list({prefix:"device:",limit:20});let budget=6;
     for(const item of list.keys){if(budget<=0)break;const d=await kv.get(item.name,"json");if(!d?.subscription)continue;
-      const now=Date.now(),due=(d.jobs||[]).filter(j=>j.at<=now&&now-j.at<=3600000).sort((a,b)=>a.at-b.at);
+      const now=Date.now(),due=(d.jobs||[]).filter(j=>(j.test||j.at>=AVISOS_DESDE)&&j.at<=now&&now-j.at<=3600000).sort((a,b)=>a.at-b.at);
       const finished=new Set((d.jobs||[]).filter(j=>now-j.at>3600000).map(j=>j.id+":"+j.at));
       for(const j of due){if(budget<=0)break;budget--;const key=j.id+":"+j.at,receipt="sent:"+item.name+":"+key;
         try{if(await kv.get(receipt)){finished.add(key);continue;}
