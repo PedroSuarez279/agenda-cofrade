@@ -1,4 +1,4 @@
-const C = "cofrade-v21";
+const C = "cofrade-v22";
 self.addEventListener("install", (e) =>
   e.waitUntil(
     caches
@@ -6,7 +6,8 @@ self.addEventListener("install", (e) =>
       .then((c) =>
         c.addAll([
           "./index.html",
-          "./tema.css?v=2",
+          "./tema.css?v=3",
+          "./turnos.js?v=1",
           "./ajustes.js?v=1",
           "./manifest.json",
           "./icon-180.png?v=3",
