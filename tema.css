@@ -109,3 +109,12 @@ html.ac-theme body #bottom#bottom button { border-radius: 22px; padding-left: 0;
 /* Ajustes simplificados */
 html body .aj-oculto { display: none !important; }
 html.ac-theme body #aj-mas { display: block; margin: 16px auto; padding: 12px 22px; }
+
+/* Turnos de trabajo */
+html body .shiftTag { border-radius: 12px; padding: 7px 10px; margin: 6px 0; font-weight: 600; background: #ffe3c2; color: #6b3a08 !important; }
+html body .shiftTag.off { background: #d2f3df; color: #14532d !important; }
+html body .grid button.shiftDay.work { box-shadow: inset 0 0 0 3px #e08a2c !important; }
+html body .grid button.shiftDay.off { box-shadow: inset 0 0 0 3px #2f9e63 !important; }
+html body .shiftLegend { font-size: 13px; opacity: .85; }
+html body .shiftNav { justify-content: space-between; align-items: center; }
+html body .shiftNav strong::first-letter { text-transform: uppercase; }
